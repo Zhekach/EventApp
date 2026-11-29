@@ -34,15 +34,48 @@ public class EventServiceTests
         };
 
         //Act
-        var isEventAdded = _eventService.TryAdd(newEvent);
+        var isEventAdded = _eventService.TryAdd(newEvent, out var addedEvent);
 
         //Assert
         Assert.True(isEventAdded);
-        var addedEvent = Assert.Single(_eventService.GetAll(_eventsQueryDefault).CurrentEvents);
+        Assert.NotNull(addedEvent);
+        Assert.NotEqual(Guid.Empty, addedEvent.Id);
+        Assert.Equal(addedEvent, Assert.Single(_eventService.GetAll(_eventsQueryDefault).CurrentEvents));
         Assert.Equal(newEventTitle, addedEvent.Title);
         Assert.Equal(newEventDescription, addedEvent.Description);
         Assert.Equal(newEventStartDate, addedEvent.StartAt);
         Assert.Equal(newEventEndDate, addedEvent.EndAt);
+    }
+
+    [Fact]
+    public void TryAdd_WithEmptyTitle_ReturnsFalse()
+    {
+        // Arrange
+        var request = GenerateNewEventRequest(string.Empty);
+
+        // Act
+        var added = _eventService.TryAdd(request, out var created);
+
+        // Assert
+        Assert.False(added);
+        Assert.Null(created);
+        Assert.Empty(_eventService.GetAll(_eventsQueryDefault).CurrentEvents);
+    }
+
+    [Fact]
+    public void TryAdd_WithEndBeforeStart_ReturnsFalse()
+    {
+        // Arrange
+        var startAt = new DateTime(2000, 1, 2);
+        var request = GenerateNewEventRequest("Conference", startAt, startAt.AddDays(-1));
+
+        // Act
+        var added = _eventService.TryAdd(request, out var created);
+
+        // Assert
+        Assert.False(added);
+        Assert.Null(created);
+        Assert.Empty(_eventService.GetAll(_eventsQueryDefault).CurrentEvents);
     }
 
     [Fact]
@@ -61,9 +94,9 @@ public class EventServiceTests
         var eventsQuery = new EventsQuery(null, null, null, eventsQueryPage, eventsQueryPageSize);
 
         //Act
-        var isEventsAdded = _eventService.TryAdd(newEvent1);
-        isEventsAdded &= _eventService.TryAdd(newEvent2);
-        isEventsAdded &= _eventService.TryAdd(newEvent3);
+        var isEventsAdded = _eventService.TryAdd(newEvent1, out _);
+        isEventsAdded &= _eventService.TryAdd(newEvent2, out _);
+        isEventsAdded &= _eventService.TryAdd(newEvent3, out _);
         var paginatedEvents = _eventService.GetAll(eventsQuery);
 
         //Assert
@@ -87,8 +120,8 @@ public class EventServiceTests
         var request2 = GenerateNewEventRequest(newEventTitle2);
 
         //Act
-        var iseventsAdded = _eventService.TryAdd(request1);
-        iseventsAdded &= _eventService.TryAdd(request2);
+        var iseventsAdded = _eventService.TryAdd(request1, out _);
+        iseventsAdded &= _eventService.TryAdd(request2, out _);
         var paginatedEvents = _eventService.GetAll(_eventsQueryDefault);
         var eventsResponse = paginatedEvents.CurrentEvents;
 
@@ -97,12 +130,12 @@ public class EventServiceTests
 
         foreach (var expected in new[] { request1, request2 })
         {
-            var expectedId = Assert.Single(eventsResponse, e => e.Title == expected.Title).Guid;
+            var expectedId = Assert.Single(eventsResponse, e => e.Title == expected.Title).Id;
             var isEventFound = _eventService.TryGetById(expectedId, out var actualResponse);
 
             Assert.True(isEventFound);
             Assert.NotNull(actualResponse);
-            Assert.Equal(expectedId, actualResponse.Guid);
+            Assert.Equal(expectedId, actualResponse.Id);
             Assert.Equal(expected.Title, actualResponse.Title);
             Assert.Equal(expected.StartAt, actualResponse.StartAt);
             Assert.Equal(expected.EndAt, actualResponse.EndAt);
@@ -123,20 +156,19 @@ public class EventServiceTests
             EndAt = baseRequest.EndAt.AddDays(3),
         };
 
+        Assert.True(_eventService.TryAdd(baseRequest, out var baseEventResponse));
+        Assert.NotNull(baseEventResponse);
+        var eventId = baseEventResponse.Id;
+
         //Act
-        var isEventAdded = _eventService.TryAdd(baseRequest);
-        var baseEventResponse =
-            _eventService.GetAll(_eventsQueryDefault).CurrentEvents.First(e => e.Title == baseTitle);
-        var eventId = baseEventResponse.Guid;
         var isUpdated = _eventService.TryUpdate(eventId, updateEventRequest);
         var isUpdateReceivedById = _eventService.TryGetById(eventId, out var updatedEventResponse);
 
         //Assert
-        Assert.True(isEventAdded);
         Assert.True(isUpdated);
         Assert.True(isUpdateReceivedById);
         Assert.NotNull(updatedEventResponse);
-        Assert.Equal(eventId, updatedEventResponse.Guid);
+        Assert.Equal(eventId, updatedEventResponse.Id);
         Assert.Equal(updateEventRequest.Title, updatedEventResponse.Title);
         Assert.Equal(updateEventRequest.Description, updatedEventResponse.Description);
         Assert.Equal(updateEventRequest.StartAt, updatedEventResponse.StartAt);
@@ -149,11 +181,12 @@ public class EventServiceTests
         //Arrange
         var titleToDelete = "Title to delete";
         var titleToKeep = "Title to keep";
-        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(titleToDelete)));
-        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(titleToKeep)));
-        var events = _eventService.GetAll(_eventsQueryDefault).CurrentEvents;
-        var eventToDeleteId = Assert.Single(events, e => e.Title == titleToDelete).Guid;
-        var eventToKeepId = Assert.Single(events, e => e.Title == titleToKeep).Guid;
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(titleToDelete), out var eventToDelete));
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(titleToKeep), out var eventToKeep));
+        Assert.NotNull(eventToDelete);
+        Assert.NotNull(eventToKeep);
+        var eventToDeleteId = eventToDelete.Id;
+        var eventToKeepId = eventToKeep.Id;
 
         //Act
         var isDeleted = _eventService.TryDelete(eventToDeleteId);
@@ -164,7 +197,7 @@ public class EventServiceTests
         Assert.Null(deletedEventResponse);
 
         var eventToKeepResponse = Assert.Single(_eventService.GetAll(_eventsQueryDefault).CurrentEvents);
-        Assert.Equal(eventToKeepId, eventToKeepResponse.Guid);
+        Assert.Equal(eventToKeepId, eventToKeepResponse.Id);
     }
 
     [Fact]
@@ -187,12 +220,12 @@ public class EventServiceTests
 
         foreach (var title in filterOkTitles)
         {
-            Assert.True(_eventService.TryAdd(GenerateNewEventRequest(title)));
+            Assert.True(_eventService.TryAdd(GenerateNewEventRequest(title), out _));
         }
 
         foreach (var title in filterNotOkTitles)
         {
-            Assert.True(_eventService.TryAdd(GenerateNewEventRequest(title)));
+            Assert.True(_eventService.TryAdd(GenerateNewEventRequest(title), out _));
         }
 
         var filterQuery = new EventsQuery(filterKey, null, null, 1, 10);
@@ -226,18 +259,18 @@ public class EventServiceTests
         var correctEventsCount = 3;
 
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
-            new DateTime(1900, 1, 1), new DateTime(1999, 12, 31))));
+            new DateTime(1900, 1, 1), new DateTime(1999, 12, 31)), out _));
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
-            new DateTime(1900, 1, 1), new DateTime(1900, 12, 31))));
+            new DateTime(1900, 1, 1), new DateTime(1900, 12, 31)), out _));
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
-            new DateTime(1999, 12, 30), new DateTime(1999, 12, 31))));
+            new DateTime(1999, 12, 30), new DateTime(1999, 12, 31)), out _));
        
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
-            new DateTime(1899, 12, 31), new DateTime(1999, 12, 31))));
+            new DateTime(1899, 12, 31), new DateTime(1999, 12, 31)), out _));
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
-            new DateTime(1999, 12, 31), new DateTime(2000, 12, 31))));
+            new DateTime(1999, 12, 31), new DateTime(2000, 12, 31)), out _));
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
-            new DateTime(1900, 1, 1), new DateTime(2000, 1, 1))));
+            new DateTime(1900, 1, 1), new DateTime(2000, 1, 1)), out _));
         
         var filterQuery = new EventsQuery(null, filterDateStartAt, filterDateEndAt, 1, 10);
 
@@ -258,9 +291,12 @@ public class EventServiceTests
     {
         //Arrange
         var totalEventsCount = 156;
+        var startAtDate = new DateTime(1900, 1, 1);
+        var endAtDate = new DateTime(1901, 1, 1);
         for (int i = 1; i <= totalEventsCount; i++)
         {
-            Assert.True(_eventService.TryAdd(GenerateNewEventRequest("Title" + i)));
+            Assert.True(_eventService.TryAdd(GenerateNewEventRequest("Title" + i, startAtDate, endAtDate), out _));
+            startAtDate = startAtDate.AddDays(1);
         }
         var filterQuery = new EventsQuery(null, null, null, 16, 10);
         
@@ -293,13 +329,13 @@ public class EventServiceTests
             Title = titleFilterKey + "qwerty",
             StartAt = new DateTime(1900, 1, 1),
             EndAt = new DateTime(1999, 1, 1),
-        }));
+        }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = titleFilterKey.ToUpper(),
             StartAt = new DateTime(1958, 1, 1),
             EndAt = new DateTime(1958, 1, 2),
-        }));
+        }, out _));
         
         //NotCorrectEvents
         Assert.True(_eventService.TryAdd(new EventRequest
@@ -307,31 +343,31 @@ public class EventServiceTests
             Title = "Title1Filter",
             StartAt = new DateTime(1900, 1, 1),
             EndAt = new DateTime(1999, 1, 1),
-        }));
+        }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = titleFilterKey + "qwerty",
             StartAt = new DateTime(1800, 1, 1),
             EndAt = new DateTime(1999, 1, 1),
-        }));
+        }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = titleFilterKey + "qwerty",
             StartAt = new DateTime(1900, 1, 1),
             EndAt = new DateTime(2999, 1, 1),
-        }));
+        }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = "TitleFilt3r" + "qwerty",
             StartAt = new DateTime(900, 1, 1),
             EndAt = new DateTime(1999, 1, 1),
-        }));
+        }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = "Title1Filter" + "qwerty",
             StartAt = new DateTime(1900, 1, 1),
             EndAt = new DateTime(2999, 1, 1),
-        }));
+        }, out _));
         
         //Act
         var events = _eventService.GetAll(filterQuery).CurrentEvents;
@@ -353,7 +389,7 @@ public class EventServiceTests
     {
         //Arrange 
         var wrongId = Guid.NewGuid();
-        Assert.True(_eventService.TryAdd(GenerateNewEventRequest()));
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(), out _));
         
         //Act
         var isEventReceived = _eventService.TryGetById(wrongId, out var eventResponse);
@@ -368,7 +404,7 @@ public class EventServiceTests
     {
         //Arrange 
         var wrongId = Guid.NewGuid();
-        _eventService.TryAdd(GenerateNewEventRequest());
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(), out _));
         var newModelToUpdate = GenerateNewEventRequest();
         
         //Act
@@ -387,11 +423,11 @@ public class EventServiceTests
         var newDateStartAt = new DateTime(1900, 1, 1);
         var newDateEndAt = new DateTime(999, 1, 1);
         var newModelToUpdate = GenerateNewEventRequest("Title", newDateStartAt, newDateEndAt);
-        _eventService.TryAdd(GenerateNewEventRequest());
-        var eventId = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.Single().Guid;
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(), out var eventUntilUpdate));
+        Assert.NotNull(eventUntilUpdate);
+        var eventId = eventUntilUpdate.Id;
 
         //Act
-        var eventUntilUpdate = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.Single();
         Assert.False(_eventService.TryUpdate(eventId, newModelToUpdate));
         var eventAfterUpdate = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.Single();
         

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+using EventApp.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EventApp.Middlewares;
@@ -56,7 +56,7 @@ public class GlobalExceptionHandlingMiddleware(RequestDelegate next, ILogger<Glo
     private static int StatusCodeMapping(Exception ex)
         => ex switch
         {
-            ValidationException => StatusCodes.Status400BadRequest,
+            EventValidationException => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status500InternalServerError
         };
 }

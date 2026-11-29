@@ -17,6 +17,8 @@ public record Event
         Description = description;
     }
 
+    /// <summary>Creates an event after validating its title and dates.</summary>
+    /// <exception cref="EventValidationException">The title is blank or the event does not end after it starts.</exception>
     public static Event Create(string title, DateTime startAt,  DateTime endAt, string description = "")
     {
         ValidateTitle(title);
@@ -39,13 +41,13 @@ public record Event
     
     private static void ValidateTitle(string title)
     {
-        if(string.IsNullOrWhiteSpace(title))
-            throw new ArgumentNullException(nameof(title), "Название не может быть пустым");
+        if (string.IsNullOrWhiteSpace(title))
+            throw new EventValidationException("Название не может быть пустым", nameof(title));
     }
 
     private static void ValidateDateTime(DateTime startAt, DateTime endAt)
     {
-        if(endAt <= startAt)
-            throw new ArgumentException("Дата начала должна быть раньше даты окончания", nameof(endAt));
+        if (endAt <= startAt)
+            throw new EventValidationException("Дата начала должна быть раньше даты окончания", nameof(endAt));
     }
 }

@@ -5,6 +5,20 @@ Accept: application/json
 
 ###
 
+# Returns 201 Created, the event body and a Location header for GET.
+POST {{EventApp_HostAddress}}/events
+Content-Type: application/json
+Accept: application/json
+
+{
+  "title": "Conference",
+  "startAt": "2026-10-09T12:00:00+03:00",
+  "endAt": "2026-10-09T14:00:00+03:00",
+  "description": "Event description"
+}
+
+###
+
 # A malformed GUID returns 400 Bad Request.
 GET {{EventApp_HostAddress}}/events/not-a-guid
 Accept: application/json

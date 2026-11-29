@@ -1,20 +1,12 @@
-﻿using EventApp.Models;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+using EventApp.Models;
 
 namespace EventApp.Services;
 
 public class InMemoryEventService : IEventService
 {
-    private readonly Dictionary<Guid, Event> _events = new ();
-
-    // //TODO Refactor Временная заглушка наполнения
-    // private static Dictionary<Guid, Event> CreateInitialEvents()
-    // {
-    //     var model = Event.Create("Event1", DateTime.Today, DateTime.Today.AddDays(1), "dff");
-    //     var result = new Dictionary<Guid, Event>();
-    //     result.Add(model.Id, model);
-    //
-    //     return result;
-    // }
+    private readonly ConcurrentDictionary<Guid, Event> _events = new ();
 
     public PaginatedResult GetAll(EventsQuery query)
     {
@@ -35,14 +27,24 @@ public class InMemoryEventService : IEventService
         return true;
     }
 
-    public bool TryAdd(EventRequest modelRequest)
+    public bool TryAdd(EventRequest modelRequest, [NotNullWhen(true)] out EventResponse? created)
     {
-        var model = MapRequestToModel(modelRequest);
+        created = null;
+        Event model;
+        try
+        {
+            model = MapRequestToModel(modelRequest);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
 
-        if (_events.TryAdd(model.Id, model))
-            return true;
+        if (!_events.TryAdd(model.Id, model))
+            return false;
 
-        return false;
+        created = MapModelToResponse(model);
+        return true;
     }
 
     public bool TryUpdate(Guid id, EventRequest modelRequest)
@@ -57,7 +59,7 @@ public class InMemoryEventService : IEventService
             else
                 return false;
         }
-        catch (Exception)
+        catch (ArgumentException)
         {
             return false;
         }
@@ -67,7 +69,7 @@ public class InMemoryEventService : IEventService
 
     public bool TryDelete(Guid id)
     {
-        if (_events.Remove(id))
+        if (_events.Remove(id, out _))
             return true;
 
         return false;
@@ -108,6 +110,8 @@ public class InMemoryEventService : IEventService
         }
         
         var items = events
+            .OrderBy(e => e.StartAt)
+            .ThenBy(e => e.Title)
             .Skip((int)itemsSkipCount)
             .Take(query.PageSize);
         
@@ -128,7 +132,7 @@ public class InMemoryEventService : IEventService
             modelRequest.Title,
             modelRequest.StartAt,
             modelRequest.EndAt,
-            modelRequest.Description);
+            modelRequest.Description ?? string.Empty);
 
         return model;
     }

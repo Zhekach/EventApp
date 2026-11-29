@@ -1,5 +1,5 @@
 using EventApp.Models;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 namespace EventApp.Middlewares;
 
@@ -8,11 +8,8 @@ public class GlobalExceptionHandlingMiddleware(RequestDelegate next, ILogger<Glo
     private readonly RequestDelegate _next = next;
     private readonly ILogger<GlobalExceptionHandlingMiddleware> _logger = logger;
 
-    /// <summary>
-    /// 
-    /// </summary>
-    /// <param name="httpContext"></param>
-    public async Task InvokeAsync(HttpContext httpContext)
+    
+    public async Task InvokeAsync(HttpContext httpContext, ProblemDetailsFactory problemDetailsFactory)
     {
         try
         {
@@ -23,11 +20,11 @@ public class GlobalExceptionHandlingMiddleware(RequestDelegate next, ILogger<Glo
             if (httpContext.Response.HasStarted)
                 throw;
             
-            await HandleException(httpContext, exception);
+            await HandleException(httpContext, exception, problemDetailsFactory);
         }
     }
 
-    private async Task HandleException(HttpContext httpContext, Exception exception)
+    private async Task HandleException(HttpContext httpContext, Exception exception, ProblemDetailsFactory problemDetailsFactory)
     {
         _logger.LogError(exception,
             "Unhandled exception. Method={Method}, Path={Path}, RequestId={RequestId}",
@@ -36,16 +33,13 @@ public class GlobalExceptionHandlingMiddleware(RequestDelegate next, ILogger<Glo
             httpContext.Request.Headers["x-request-id"]);
         
         var statusCode = StatusCodeMapping(exception);
-        
         httpContext.Response.StatusCode = statusCode;
 
-        var error = new ProblemDetails()
-        {
-            Status = statusCode,
-            Detail = statusCode == StatusCodes.Status500InternalServerError 
-                ? "Произошла внутренняя ошибка сервера."
-                : exception.Message
-        };
+        var detail = statusCode == StatusCodes.Status500InternalServerError
+            ? "Произошла внутренняя ошибка сервера."
+            : exception.Message;
+
+        var error = problemDetailsFactory.CreateProblemDetails(httpContext, statusCode, detail: detail);
         
         await httpContext.Response.WriteAsJsonAsync(
             error,

@@ -72,7 +72,7 @@ no results, `currentEvents` is `[]`.
 The events endpoints use Problem Details JSON (`Content-Type: application/problem+json`)
 for invalid input (`400`), a missing event (`404`) or an unsupported body format (`415`).
 Request validation errors include an `errors` object with messages grouped by field.
-ASP.NET Core responses can also include `type`, `title` and `traceId`.
+Problem Details responses include `type`, `title`, `status` and `traceId`.
 
 `GET /events?pageSize=101` returns `400 Bad Request` because the maximum page size is 100.
 
@@ -95,8 +95,11 @@ validation exception. It returns `500` with a generic message for an unexpected 
 
 ```json
 {
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+  "title": "An error occurred while processing your request.",
   "status": 500,
-  "detail": "Произошла внутренняя ошибка сервера."
+  "detail": "Произошла внутренняя ошибка сервера.",
+  "traceId": "0HNQE6GF9BBOF"
 }
 ```
 

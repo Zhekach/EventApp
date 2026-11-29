@@ -16,7 +16,7 @@ public class EventsControllerTests
         {
             Title = "Title",
             StartAt = new DateTime(2000, 1, 1),
-            EndAt = new DateTime(200, 1, 2)
+            EndAt = new DateTime(2000, 1, 2)
         };
 
         var result = controller.Create(request);

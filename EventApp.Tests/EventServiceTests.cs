@@ -121,12 +121,12 @@ public class EventServiceTests
             Description = "Updated description",
             StartAt = baseRequest.StartAt.AddDays(3),
             EndAt = baseRequest.EndAt.AddDays(3),
-        } ;
+        };
 
         //Act
         var isEventAdded = _eventService.TryAdd(baseRequest);
-        var baseEventResponse = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.
-            First(e => e.Title == baseTitle);
+        var baseEventResponse =
+            _eventService.GetAll(_eventsQueryDefault).CurrentEvents.First(e => e.Title == baseTitle);
         var eventId = baseEventResponse.Guid;
         var isUpdated = _eventService.TryUpdate(eventId, updateEventRequest);
         var isUpdateReceivedById = _eventService.TryGetById(eventId, out var updatedEventResponse);
@@ -142,7 +142,7 @@ public class EventServiceTests
         Assert.Equal(updateEventRequest.StartAt, updatedEventResponse.StartAt);
         Assert.Equal(updateEventRequest.EndAt, updatedEventResponse.EndAt);
     }
-    
+
     [Fact]
     public void TryDelete_WithExistingId_DeletesEvent()
     {
@@ -162,9 +162,241 @@ public class EventServiceTests
         Assert.True(isDeleted);
         Assert.False(_eventService.TryGetById(eventToDeleteId, out var deletedEventResponse));
         Assert.Null(deletedEventResponse);
-        
+
         var eventToKeepResponse = Assert.Single(_eventService.GetAll(_eventsQueryDefault).CurrentEvents);
         Assert.Equal(eventToKeepId, eventToKeepResponse.Guid);
+    }
+
+    [Fact]
+    public void FilterByTitle_WithDifferentTitles_GetEventsWithCorrectTitles()
+    {
+        //Arrange
+        var filterOkTitles = new[]
+        {
+            "Filter",
+            "c324_FiLtEr654",
+            "filtersdfsdfsdf",
+        };
+        var filterNotOkTitles = new[]
+        {
+            "Filt3r",
+            "filtefsdfsdf",
+            "ffilte"
+        };
+        var filterKey = "filter";
+
+        foreach (var title in filterOkTitles)
+        {
+            Assert.True(_eventService.TryAdd(GenerateNewEventRequest(title)));
+        }
+
+        foreach (var title in filterNotOkTitles)
+        {
+            Assert.True(_eventService.TryAdd(GenerateNewEventRequest(title)));
+        }
+
+        var filterQuery = new EventsQuery(filterKey, null, null, 1, 10);
+
+
+        //Act
+        var events = _eventService.GetAll(filterQuery).CurrentEvents;
+
+        //Assert
+        var eventsResponseTitles = events
+            .Select(e => e.Title)
+            .Order()
+            .ToArray();
+        var sortedEventsOkTitles = filterOkTitles
+            .Distinct()
+            .Order()
+            .ToArray();
+        
+        Assert.Equal(sortedEventsOkTitles, eventsResponseTitles);
+    }
+
+    [Fact]
+    public void FilterByDate_WithDifferentDates_GetEventsWithCorrectDates()
+    {
+        //Arrange
+        var filterDateStartAt = new DateTime(1900, 1, 1);
+        var filterDateEndAt = new DateTime(1999, 12, 31);
+
+        var eventTitleWithCorrectDate = "Date is correct";
+        var eventTitleWithNotCorrectDate = "Date is not correct";
+        var correctEventsCount = 3;
+
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
+            new DateTime(1900, 1, 1), new DateTime(1999, 12, 31))));
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
+            new DateTime(1900, 1, 1), new DateTime(1900, 12, 31))));
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
+            new DateTime(1999, 12, 30), new DateTime(1999, 12, 31))));
+       
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
+            new DateTime(1899, 12, 31), new DateTime(1999, 12, 31))));
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
+            new DateTime(1999, 12, 31), new DateTime(2000, 12, 31))));
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
+            new DateTime(1900, 1, 1), new DateTime(2000, 1, 1))));
+        
+        var filterQuery = new EventsQuery(null, filterDateStartAt, filterDateEndAt, 1, 10);
+
+        //Act
+        var events = _eventService.GetAll(filterQuery).CurrentEvents;
+
+        //Assert
+        foreach (var eventResponse in events)
+        {
+            Assert.Equal(eventTitleWithCorrectDate, eventResponse.Title);
+        }
+        Assert.DoesNotContain(events, e => e.Title == eventTitleWithNotCorrectDate);
+        Assert.True(events.Count() == correctEventsCount);
+    }
+
+    [Fact]
+    public void EventsPagination_WithManyEvents_GetPaginateEvents()
+    {
+        //Arrange
+        var totalEventsCount = 156;
+        for (int i = 1; i <= totalEventsCount; i++)
+        {
+            Assert.True(_eventService.TryAdd(GenerateNewEventRequest("Title" + i)));
+        }
+        var filterQuery = new EventsQuery(null, null, null, 16, 10);
+        
+        //Act
+        var paginatedEvents = _eventService.GetAll(filterQuery);
+        
+        //Assert
+        Assert.Equal(totalEventsCount, paginatedEvents.TotalEventsCount);
+        foreach (var eventResponse in paginatedEvents.CurrentEvents)
+        {
+            Assert.Contains("15", eventResponse.Title);
+        }
+        Assert.Equal(16, paginatedEvents.CurrentPageNumber);
+        Assert.Equal(6, paginatedEvents.CurrentPageEventsCount);
+    }
+
+    [Fact]
+    public void FilterByCombinedConditions_WithManyEvents_GetFilteredEvents()
+    {
+        //Arrange
+        var titleFilterKey = "TitleFilter";
+        var filterDateStartAt = new DateTime(1900, 1, 1);
+        var filterDateEndAt = new DateTime(1999, 12, 31);
+        var filterQuery = new EventsQuery(titleFilterKey, filterDateStartAt, filterDateEndAt, 1, 10);
+        
+        var correctEventsCount = 2;
+        //CorrectEvents
+        Assert.True(_eventService.TryAdd(new EventRequest
+        {
+            Title = titleFilterKey + "qwerty",
+            StartAt = new DateTime(1900, 1, 1),
+            EndAt = new DateTime(1999, 1, 1),
+        }));
+        Assert.True(_eventService.TryAdd(new EventRequest
+        {
+            Title = titleFilterKey.ToUpper(),
+            StartAt = new DateTime(1958, 1, 1),
+            EndAt = new DateTime(1958, 1, 2),
+        }));
+        
+        //NotCorrectEvents
+        Assert.True(_eventService.TryAdd(new EventRequest
+        {
+            Title = "Title1Filter",
+            StartAt = new DateTime(1900, 1, 1),
+            EndAt = new DateTime(1999, 1, 1),
+        }));
+        Assert.True(_eventService.TryAdd(new EventRequest
+        {
+            Title = titleFilterKey + "qwerty",
+            StartAt = new DateTime(1800, 1, 1),
+            EndAt = new DateTime(1999, 1, 1),
+        }));
+        Assert.True(_eventService.TryAdd(new EventRequest
+        {
+            Title = titleFilterKey + "qwerty",
+            StartAt = new DateTime(1900, 1, 1),
+            EndAt = new DateTime(2999, 1, 1),
+        }));
+        Assert.True(_eventService.TryAdd(new EventRequest
+        {
+            Title = "TitleFilt3r" + "qwerty",
+            StartAt = new DateTime(900, 1, 1),
+            EndAt = new DateTime(1999, 1, 1),
+        }));
+        Assert.True(_eventService.TryAdd(new EventRequest
+        {
+            Title = "Title1Filter" + "qwerty",
+            StartAt = new DateTime(1900, 1, 1),
+            EndAt = new DateTime(2999, 1, 1),
+        }));
+        
+        //Act
+        var events = _eventService.GetAll(filterQuery).CurrentEvents;
+        
+        //Assert
+        foreach (var eventResponse in events)
+        {
+            Assert.True(eventResponse.Title.Contains(titleFilterKey, StringComparison.InvariantCultureIgnoreCase));
+            Assert.True(filterDateStartAt <= eventResponse.StartAt);
+            Assert.True(filterDateEndAt >= eventResponse.EndAt);
+        }
+        
+        Assert.Equal(correctEventsCount, events.Count);
+        
+    }
+
+    [Fact]
+    public void TryGetById_WithNotExistingId_ReturnsFalse()
+    {
+        //Arrange 
+        var wrongId = Guid.NewGuid();
+        Assert.True(_eventService.TryAdd(GenerateNewEventRequest()));
+        
+        //Act
+        var isEventReceived = _eventService.TryGetById(wrongId, out var eventResponse);
+        
+        //Assert
+        Assert.False(isEventReceived);
+        Assert.Null(eventResponse);
+    }
+    
+    [Fact]
+    public void TryUpdateById_WithNotExistingId_ReturnsFalse()
+    {
+        //Arrange 
+        var wrongId = Guid.NewGuid();
+        _eventService.TryAdd(GenerateNewEventRequest());
+        var newModelToUpdate = GenerateNewEventRequest();
+        
+        //Act
+        var eventUntilUpdate = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.Single();
+        Assert.False(_eventService.TryUpdate(wrongId, newModelToUpdate));
+        var eventAfterUpdate = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.Single();
+        
+        //Assert
+        Assert.Equal(eventUntilUpdate, eventAfterUpdate);
+    }
+
+    [Fact]
+    public void TryUpdateById_WithNotCorrectDates_ReturnsFalse()
+    {
+        //Arrange
+        var newDateStartAt = new DateTime(1900, 1, 1);
+        var newDateEndAt = new DateTime(999, 1, 1);
+        var newModelToUpdate = GenerateNewEventRequest("Title", newDateStartAt, newDateEndAt);
+        _eventService.TryAdd(GenerateNewEventRequest());
+        var eventId = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.Single().Guid;
+
+        //Act
+        var eventUntilUpdate = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.Single();
+        Assert.False(_eventService.TryUpdate(eventId, newModelToUpdate));
+        var eventAfterUpdate = _eventService.GetAll(_eventsQueryDefault).CurrentEvents.Single();
+        
+        //Assert
+        Assert.Equal(eventUntilUpdate, eventAfterUpdate);
     }
 
     private EventRequest GenerateNewEventRequest(string title, string description = "description")
@@ -179,8 +411,8 @@ public class EventServiceTests
             Description = description,
         };
     }
-    
-    private EventRequest GenerateNewEventRequest(string title, DateTime startAt, DateTime endAt, 
+
+    private EventRequest GenerateNewEventRequest(string title, DateTime startAt, DateTime endAt,
         string description = "description")
     {
         return new EventRequest

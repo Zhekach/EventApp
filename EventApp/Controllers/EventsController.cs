@@ -8,10 +8,10 @@ namespace EventApp.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-public class EventsController(IEventService eventService) : ControllerBase
+public class EventsController(IEventService eventService, IBookingService bookingService) : ControllerBase
 {
     /// <summary>
-    /// Возвращает отфильтрованные и пагинированные события
+    /// Возвращает отфильтрованные и пагинированые события
     /// </summary>
     /// <param name="title"> - часть названия события; поиск без учёта регистра.</param>
     /// <param name="from"> - минимальная дата и время начала события, включительно.</param>
@@ -57,6 +57,58 @@ public class EventsController(IEventService eventService) : ControllerBase
     }
 
     /// <summary>
+    /// Создаёт бронирование для выбранного события
+    /// </summary>
+    /// <param name="id">Id для поиска события в формате Guid</param>
+    /// <response code="202">Данные приняты в обработку.</response>
+    /// <response code="404">Событие с таким id не найдено</response>
+    [HttpPost("/events/{id}/book")]
+    [ProducesResponseType(typeof(BookingInfo), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    public async Task<ActionResult<BookingInfo>> CreateBooking([FromRoute] Guid id)
+    {
+        if(eventService.TryGetById(id, out var _) == false)
+            return NotFound();
+        
+        var booking = await bookingService.CreateBookingAsync(id);
+        var response = new BookingInfo(
+            booking.Id,
+            booking.EventId,
+            booking.Status,
+            booking.CreatedAt,
+            booking.ProcessedAt);
+
+        return AcceptedAtAction(nameof(GetBookingById), new { id = booking.Id }, response);
+    }
+    
+    /// <summary>
+    /// Возвращает информацию по бронированию по id бронирования, если такое бронирование существует
+    /// </summary>
+    /// <param name="id">Id для поиска бронирования в формате Guid</param>
+    /// <response code="200">Возвращает бронирование с требуемым id</response>
+    /// <response code="400">Некорректный формат id</response>
+    /// <response code="404">бронирование с таким id не найдено</response>
+    [HttpGet("/bookings/{id}")]
+    [ProducesResponseType(typeof(BookingInfo), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    public async Task<ActionResult<BookingInfo>> GetBookingById([FromRoute] Guid id)
+    {
+        var booking = await bookingService.GetBookingAsync(id);
+        if ( booking == null)
+            return NotFound();
+
+        var response = new BookingInfo(
+            booking.Id,
+            booking.EventId,
+            booking.Status,
+            booking.CreatedAt,
+            booking.ProcessedAt);
+        
+        return Ok(response);
+    }
+    
+    /// <summary>
     /// Создаёт новое событие по переданным данным
     /// </summary>
     /// <param name="newEvent">Модель данных события</param>
@@ -65,7 +117,6 @@ public class EventsController(IEventService eventService) : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(EventResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType, MediaTypeNames.Application.ProblemJson)]
     public ActionResult<EventResponse> Create([FromBody] EventRequest newEvent)
     {
         if (!eventService.TryAdd(newEvent, out var created))
@@ -77,7 +128,7 @@ public class EventsController(IEventService eventService) : ControllerBase
     /// <summary>
     /// Обновляет событие с переданным id по переданным данным, если такое событие есть в базе
     /// </summary>
-    /// <param name="id">id события</param>
+    /// <param name="id">Id события</param>
     /// <param name="updateEvent">Модель данных для обновления события</param>
     /// <response code="200">Событие обновлено</response>
     /// <response code="400">Некорректные данные</response>
@@ -98,7 +149,7 @@ public class EventsController(IEventService eventService) : ControllerBase
     /// <summary>
     /// Удаляет событие с переданным id по переданным данным, если такое событие есть в базе
     /// </summary>
-    /// <param name="id">id события</param>
+    /// <param name="id">Id события</param>
     /// <response code="200">Событие удалено</response>
     /// <response code="400">Некорректные данные</response>
     /// <response code="404">События с таким id не найдено</response>

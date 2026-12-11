@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace EventApp.Models;
 
 public class Booking
@@ -44,6 +46,7 @@ public class Booking
     }
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<BookingStatus>))]
 public enum BookingStatus
 {
     Pending,

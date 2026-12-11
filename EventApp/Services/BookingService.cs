@@ -15,9 +15,9 @@ public class BookingService(IBookingRepository repository) : IBookingService
         return Task.FromResult(newBooking);
     }
 
-    public Task<Booking?> GetBookingAsync(Guid eventId)
+    public Task<Booking?> GetBookingAsync(Guid bookingId)
     {
-        _repository.TryGet(eventId, out var booking);
+        _repository.TryGet(bookingId, out var booking);
         
         return Task.FromResult(booking);
     }

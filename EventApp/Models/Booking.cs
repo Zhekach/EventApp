@@ -16,12 +16,31 @@ public class Booking
         CreatedAt = DateTime.UtcNow;
     }
 
+    private Booking(Booking source, BookingStatus status, DateTime processedAt)
+    {
+        Id = source.Id;
+        EventId = source.EventId;
+        CreatedAt = source.CreatedAt;
+        Status = status;
+        ProcessedAt = processedAt;
+    }
+
     public static Booking Create(Guid eventId)
     {
         if(eventId == Guid.Empty)
             throw new ArgumentException("EventId cannot be empty", nameof(eventId));
 
         return new Booking(eventId);
+    }
+
+    public Booking Confirm()
+    {
+        return new Booking(this,BookingStatus.Confirmed, DateTime.UtcNow);
+    }
+
+    public Booking Reject()
+    {
+        return new Booking(this,BookingStatus.Rejected, DateTime.UtcNow);
     }
 }
 

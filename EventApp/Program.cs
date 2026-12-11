@@ -8,6 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IEventService, InMemoryEventService>();
+builder.Services.AddSingleton<IBookingRepository, InMemoryBookingRepository>();
+builder.Services.AddSingleton<IBookingService, BookingService>();
+builder.Services.AddHostedService<BookingBackgroundService>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi(options => options.AddOperationTransformer((operation, context, _) =>
 {

@@ -88,7 +88,7 @@ public class EventsController(IEventService eventService, IBookingService bookin
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     public async Task<ActionResult<BookingInfo>> GetBookingById([FromRoute] Guid id)
     {
-        var booking = await bookingService.GetBookingAsync(id);
+        var booking = await bookingService.GetBookingByIdAsync(id);
         if ( booking == null)
             return NotFound();
 

@@ -11,9 +11,10 @@ public class EventsControllerTests
     [Fact]
     public void Create_WithValidData_ReturnsCreatedEventAndGetByIdRoute()
     {
+        var eventService = new InMemoryEventService();
         var controller = new EventsController(
-            new InMemoryEventService(), 
-            new BookingService( new InMemoryBookingRepository()));
+            eventService, 
+            new BookingService( new InMemoryBookingRepository(), eventService));
         var request = new EventRequest
         {
             Title = "Title",

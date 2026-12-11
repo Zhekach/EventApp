@@ -70,15 +70,9 @@ public class EventsController(IEventService eventService, IBookingService bookin
         if(eventService.TryGetById(id, out var _) == false)
             return NotFound();
         
-        var booking = await bookingService.CreateBookingAsync(id);
-        var response = new BookingInfo(
-            booking.Id,
-            booking.EventId,
-            booking.Status,
-            booking.CreatedAt,
-            booking.ProcessedAt);
+        var bookingInfo = await bookingService.CreateBookingAsync(id);
 
-        return AcceptedAtAction(nameof(GetBookingById), new { id = booking.Id }, response);
+        return AcceptedAtAction(nameof(GetBookingById), new { id = bookingInfo.Id }, bookingInfo);
     }
     
     /// <summary>
@@ -98,12 +92,7 @@ public class EventsController(IEventService eventService, IBookingService bookin
         if ( booking == null)
             return NotFound();
 
-        var response = new BookingInfo(
-            booking.Id,
-            booking.EventId,
-            booking.Status,
-            booking.CreatedAt,
-            booking.ProcessedAt);
+        var response = new BookingInfo(booking);
         
         return Ok(response);
     }

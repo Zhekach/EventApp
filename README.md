@@ -8,9 +8,9 @@ Run tests with `dotnet test`.
 
 ## HTTP API
 
-Events are stored in memory and cleared when the app restarts.
+Events and bookings are stored in memory and cleared when the app restarts.
 
-The `{id}` route parameter must be a GUID. POST and PUT requests must send a JSON body
+The `{id}` route parameter must be a GUID. Requests to create or update an event must send a JSON body
 with the `Content-Type: application/json` header.
 
 | Method | Route          | Description                                                    | Successful response                      | Expected errors                                                                                                                                                  |
@@ -20,8 +20,10 @@ with the `Content-Type: application/json` header.
 | POST   | `/events`      | Creates an event from the request body.                        | `201 Created` with the created event and a `Location` header. | `400 Bad Request` for invalid request data; `415 Unsupported Media Type` for an unsupported body format. |
 | PUT    | `/events/{id}` | Updates the title, dates and description of an existing event. | `200 OK` with no response body.          | `400 Bad Request` for an invalid GUID or request data; `404 Not Found` if the event does not exist; `415 Unsupported Media Type` for an unsupported body format. |
 | DELETE | `/events/{id}` | Deletes the event with the specified ID.                       | `200 OK` with no response body.          | `400 Bad Request` for an invalid GUID; `404 Not Found` if the event does not exist.                                                                              |
+| POST   | `/events/{id}/book` | Books the event. Send an empty request body. | `202 Accepted` with the booking and its URL in the `Location` header. | `400` for an invalid GUID, `404` if the event does not exist. |
+| GET    | `/bookings/{id}` | Gets a booking by its booking ID. | `200 OK` with the current booking. | `400` for an invalid GUID, `404` if the booking does not exist. |
 
-POST and PUT accept the same JSON body.
+`POST /events` and `PUT /events/{id}` accept the same JSON body.
 
 ```json
 {
@@ -38,6 +40,25 @@ The title must contain 2–100 characters and cannot be blank. `endAt` must be l
 Each event in a response includes `id`, `title`, `startAt`, `endAt` and `description`.
 Use `id` as the route parameter for subsequent requests. After a successful POST, send
 a GET request to the URL in the `Location` header to retrieve the created event.
+
+### Bookings
+
+Each booking has its own `id` (GUID). The `eventId` is the GUID of the event being booked.
+`createdAt` is the time the booking was made, in UTC. The `status` starts as `Pending`
+and `processedAt` stays `null` until the booking is confirmed or rejected.
+
+The background service takes one booking at a time from the queue. If the queue is empty
+it checks again in 5 seconds. For each booking it waits 10 seconds to simulate an external
+call, then saves the `Confirmed` status and the UTC time in `processedAt`. The model also
+supports `Rejected` for a declined booking. The worker currently confirms all pending bookings.
+
+#### Try it in Swagger
+
+1. Use `POST /events` with the Conference example above and copy the event's `id`.
+2. Paste that ID into `POST /events/{id}/book` and execute it. The response shows
+   `Pending`. Copy the booking's `id` from the response this time.
+3. Use that ID in `GET /bookings/{id}`. If its still `Pending`, wait a few seconds and
+   try again. Once the worker finishes, you'll see `Confirmed` and a value for `processedAt`.
 
 ### Filtering events
 

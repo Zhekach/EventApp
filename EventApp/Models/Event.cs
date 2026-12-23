@@ -1,4 +1,6 @@
-﻿namespace EventApp.Models;
+﻿using System.Diagnostics.CodeAnalysis;
+
+namespace EventApp.Models;
 
 public record Event
 {
@@ -7,7 +9,7 @@ public record Event
     public DateTime StartAt { get; private init; }
     public DateTime EndAt { get; private init; }
     public int TotalSeats { get; private init; }
-    public int AvailableSeats { get; private set; }
+    public int AvailableSeats { get; private init; }
     public string Description { get; private init; }
 
     private Event(string title, DateTime startAt, DateTime endAt, int totalSeats, string description)
@@ -36,11 +38,11 @@ public record Event
     public Event Update(Event newEvent)
     {
         int reservedSeats = TotalSeats - AvailableSeats;
-        
-        if(newEvent.TotalSeats < reservedSeats)
+
+        if (newEvent.TotalSeats < reservedSeats)
             throw new EventValidationException("Количество мест в обновлённом мероприятии не может быть меньше " +
                                                "количества уже забронированных мест", nameof(newEvent.TotalSeats));
-        
+
         return this with
         {
             Title = newEvent.Title,
@@ -52,29 +54,40 @@ public record Event
         };
     }
 
-    public bool TryReserveSeats(int count = 1)
+    public bool TryReserveSeats(int count, [NotNullWhen(true)] out Event? updated)
     {
-        if(count <= 0)
-            throw new EventValidationException("Количество мест для бронирования должно быть положительным числом", nameof(count));
-        
-        if (AvailableSeats-count < 0)
+        updated = null;
+
+        if (count <= 0)
+            throw new EventValidationException("Количество мест для бронирования должно быть положительным числом",
+                nameof(count));
+
+        if (count > AvailableSeats)
             return false;
-        
-        AvailableSeats += count;
+
+        updated = this with
+        {
+            AvailableSeats = AvailableSeats - count
+        };
         return true;
     }
 
-    public bool TryReleaseSeats(int count = 1)
+    public bool TryReleaseSeats(int count, [NotNullWhen(true)] out Event? updated)
     {
-        if(count <= 0)
-            throw new EventValidationException("Количество мест для освобождения бронирования должно быть положительным числом", nameof(count));
-        
-        if (AvailableSeats+count > TotalSeats)
+        updated = null;
+
+        if (count <= 0)
+            throw new EventValidationException(
+                "Количество мест для освобождения бронирования должно быть положительным числом", nameof(count));
+
+        if (count > TotalSeats - AvailableSeats)
             return false;
-        
-        AvailableSeats += count;
+
+        updated = this with
+        {
+            AvailableSeats = AvailableSeats + count
+        };
         return true;
-            
     }
 
     private static void ValidateTitle(string title)

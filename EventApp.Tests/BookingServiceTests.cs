@@ -11,7 +11,7 @@ public class BookingServiceTests
 
     public BookingServiceTests()
     {
-        _eventService = new InMemoryEventService();
+        _eventService = new EventService(new InMemoryEventRepository());
         _bookingRepository = new InMemoryBookingRepository();
         _bookingService = new BookingService(_bookingRepository, _eventService);
     }

@@ -1,13 +1,10 @@
-﻿using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using EventApp.Models;
 
 namespace EventApp.Services;
 
-public class InMemoryEventService : IEventService
+public class EventService(IEventRepository eventRepository) : IEventService
 {
-    private readonly ConcurrentDictionary<Guid, Event> _events = new ();
-
     public PaginatedResult GetAll(EventsQuery query)
     {
         var filteredEvents = GetFilteredEvents(query);
@@ -17,7 +14,7 @@ public class InMemoryEventService : IEventService
 
     public bool TryGetById(Guid id, out EventResponse? result)
     {
-        if (_events.TryGetValue(id, out Event? model) == false)
+        if (eventRepository.TryGetById(id, out Event? model) == false)
         {
             result = null;
             return false;
@@ -40,7 +37,7 @@ public class InMemoryEventService : IEventService
             return false;
         }
 
-        if (!_events.TryAdd(model.Id, model))
+        if (!eventRepository.TryAdd(model))
             return false;
 
         created = MapModelToResponse(model);
@@ -49,14 +46,15 @@ public class InMemoryEventService : IEventService
 
     public bool TryUpdate(Guid id, EventRequest modelRequest)
     {
+        if (eventRepository.TryGetById(id, out var oldModel) == false)
+            return false;
+
         try
         {
-            if (TryGetById(id, out var resultResponse) && resultResponse != null)
-            {
-                var newModel = MapRequestToModel(modelRequest);
-                _events[id] = _events[id].Update(newModel);
-            }
-            else
+            var newModel = MapRequestToModel(modelRequest);
+            var updatedModel = oldModel.Update(newModel);
+
+            if (eventRepository.TryUpdate(updatedModel, oldModel) == false)
                 return false;
         }
         catch (ArgumentException)
@@ -69,15 +67,12 @@ public class InMemoryEventService : IEventService
 
     public bool TryDelete(Guid id)
     {
-        if (_events.Remove(id, out _))
-            return true;
-
-        return false;
+        return eventRepository.TryRemove(id);
     }
 
     private IEnumerable<Event> GetFilteredEvents(EventsQuery query)
     {
-        IEnumerable<Event> filtered = _events.Values;
+        IEnumerable<Event> filtered = eventRepository.GetAll();
 
         if (string.IsNullOrWhiteSpace(query.Title) == false)
         {
@@ -101,28 +96,28 @@ public class InMemoryEventService : IEventService
     {
         var totalItemsCount = events.Count();
         long itemsSkipCount = ((long)query.Page - 1) * query.PageSize;
-        
+
         if (itemsSkipCount >= totalItemsCount)
         {
             var emptyResult = new PaginatedResult(totalItemsCount, new List<EventResponse>(), query.Page, 0);
-        
+
             return emptyResult;
         }
-        
+
         var items = events
             .OrderBy(e => e.StartAt)
             .ThenBy(e => e.Title)
             .Skip((int)itemsSkipCount)
             .Take(query.PageSize);
-        
+
         var resultItems = new List<EventResponse>();
         foreach (var item in items)
         {
             resultItems.Add(MapModelToResponse(item));
         }
-        
+
         var result = new PaginatedResult(totalItemsCount, resultItems, query.Page, resultItems.Count);
-        
+
         return result;
     }
 

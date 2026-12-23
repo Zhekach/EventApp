@@ -12,7 +12,7 @@ public class EventServiceTests
 
     public EventServiceTests()
     {
-        _eventService = new InMemoryEventService();
+        _eventService = new EventService(new InMemoryEventRepository());
         _random = new Random();
         _eventsQueryDefault = new EventsQuery(null, null, null, 1, 10);
     }

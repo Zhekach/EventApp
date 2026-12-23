@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using EventApp.Models.Exceptions;
 
 namespace EventApp.Models;
 

@@ -1,19 +1,16 @@
 using EventApp.Models;
+using EventApp.Models.Exceptions;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 namespace EventApp.Middlewares;
 
 public class GlobalExceptionHandlingMiddleware(RequestDelegate next, ILogger<GlobalExceptionHandlingMiddleware> logger)
 {
-    private readonly RequestDelegate _next = next;
-    private readonly ILogger<GlobalExceptionHandlingMiddleware> _logger = logger;
-
-    
     public async Task InvokeAsync(HttpContext httpContext, ProblemDetailsFactory problemDetailsFactory)
     {
         try
         {
-            await _next(httpContext);
+            await next(httpContext);
         }
         catch (Exception exception)
         {
@@ -26,7 +23,7 @@ public class GlobalExceptionHandlingMiddleware(RequestDelegate next, ILogger<Glo
 
     private async Task HandleException(HttpContext httpContext, Exception exception, ProblemDetailsFactory problemDetailsFactory)
     {
-        _logger.LogError(exception,
+        logger.LogError(exception,
             "Unhandled exception. Method={Method}, Path={Path}, RequestId={RequestId}",
             httpContext.Request.Method,
             httpContext.Request.Path,
@@ -50,7 +47,9 @@ public class GlobalExceptionHandlingMiddleware(RequestDelegate next, ILogger<Glo
     private static int StatusCodeMapping(Exception ex)
         => ex switch
         {
+            //TODO добавить обработку других типов исключений, чтобы обогатить контекст ошибки
             EventValidationException => StatusCodes.Status400BadRequest,
+            NoAvailableSeatsException => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status500InternalServerError
         };
 }

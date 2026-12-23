@@ -7,6 +7,7 @@ public record BookingInfo
     public BookingStatus Status { get; }
     public DateTime CreatedAt { get; }
     public DateTime? ProcessedAt { get; }
+    public int SeatsCount { get; }
 
     public BookingInfo(Booking booking)
     {
@@ -15,5 +16,6 @@ public record BookingInfo
         Status = booking.Status;
         CreatedAt = booking.CreatedAt;
         ProcessedAt = booking.ProcessedAt;
+        SeatsCount = booking.SeatsCount;
     }
 }

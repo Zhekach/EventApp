@@ -1,35 +1,39 @@
 using EventApp.Models;
+using EventApp.Models.Exceptions;
 
 namespace EventApp.Services;
 
-public class BookingService(IBookingRepository repository, IEventService eventService) : IBookingService
+public class BookingService(IBookingRepository bookingRepository, IEventRepository eventRepository) : IBookingService
 {
-    private readonly IBookingRepository _repository = repository;
-    private readonly IEventService _eventService = eventService;
     private readonly object _bookingLock = new();
 
-    public Task<BookingInfo> CreateBookingAsync(Guid eventId)
+    public Task<BookingInfo> CreateBookingAsync(Guid eventId, int count)
     {
         lock (_bookingLock)
         {
-            if (_eventService.TryGetById(eventId, out _) == false)
+            if (eventRepository.TryGetById(eventId, out var currentEvent) == false)
                 throw new ArgumentException($"Event with id {eventId} not found");
-            
-            //if(_eventService.TryReserveSeats(eventId) == false)
-            //    throw new InvalidOperationException("Не удалось забронировать места");
-                
-            
-            var newBooking = Booking.Create(eventId);
-            if (_repository.TryAdd(newBooking) == false)
-                throw new InvalidOperationException("Не удалось сохранить бронирование");
 
-            return Task.FromResult(new BookingInfo(newBooking));
+            if (currentEvent.TryReserveSeats(count, out var updatedEvent) == false)
+                throw new NoAvailableSeatsException($"Не удалось забронировать места в количестве {count} шт. " +
+                                                    $"Доступны места в количестве {currentEvent.AvailableSeats} шт.");
+
+            var booking = Booking.Create(eventId, count);
+            if (bookingRepository.TryAdd(booking))
+            {
+                if (eventRepository.TryUpdate(updatedEvent, currentEvent) == false)
+                    throw new InvalidOperationException("Не удалось обновить событие после бронирования мест");
+
+                throw new InvalidOperationException("Не удалось сохранить бронирование");
+            }
+
+            return Task.FromResult(new BookingInfo(booking));
         }
     }
 
     public Task<Booking?> GetBookingByIdAsync(Guid bookingId)
     {
-        _repository.TryGet(bookingId, out var booking);
+        bookingRepository.TryGet(bookingId, out var booking);
 
         return Task.FromResult(booking);
     }

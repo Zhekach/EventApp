@@ -60,17 +60,19 @@ public class EventsController(IEventService eventService, IBookingService bookin
     /// Создаёт бронирование для выбранного события
     /// </summary>
     /// <param name="id">Id для поиска события в формате Guid</param>
+    /// <param name="bookingRequest">Данные о бронировании</param>
     /// <response code="202">Данные приняты в обработку.</response>
-    /// <response code="404">Событие с таким id не найдено</response>
+    /// <response code="409">Событие не имеет достаточно мест для бронирования</response>
     [HttpPost("/events/{id}/book")]
     [ProducesResponseType(typeof(BookingInfo), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
-    public async Task<ActionResult<BookingInfo>> CreateBooking([FromRoute] Guid id)
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    public async Task<ActionResult<BookingInfo>> CreateBooking([FromRoute] Guid id, [FromBody] BookingRequest bookingRequest)
     {
         if(eventService.TryGetById(id, out var _) == false)
             return NotFound();
         
-        var bookingInfo = await bookingService.CreateBookingAsync(id);
+        var bookingInfo = await bookingService.CreateBookingAsync(id, bookingRequest.TotalSeats);
 
         return AcceptedAtAction(nameof(GetBookingById), new { id = bookingInfo.Id }, bookingInfo);
     }

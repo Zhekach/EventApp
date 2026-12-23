@@ -19,11 +19,15 @@ public class BookingService(IBookingRepository bookingRepository, IEventReposito
                                                     $"Доступны места в количестве {currentEvent.AvailableSeats} шт.");
 
             var booking = Booking.Create(eventId, count);
-            if (bookingRepository.TryAdd(booking))
-            {
-                if (eventRepository.TryUpdate(updatedEvent, currentEvent) == false)
-                    throw new InvalidOperationException("Не удалось обновить событие после бронирования мест");
 
+            if (eventRepository.TryUpdate(updatedEvent, currentEvent) == false)
+                throw new InvalidOperationException("Не удалось обновить событие после бронирования мест");
+
+            if (bookingRepository.TryAdd(booking) == false)
+            {
+                if (eventRepository.TryUpdate(currentEvent, updatedEvent) == false)
+                    throw new InvalidOperationException("Не удалось восстановить событие после отмены бронирования мест");
+                
                 throw new InvalidOperationException("Не удалось сохранить бронирование");
             }
 

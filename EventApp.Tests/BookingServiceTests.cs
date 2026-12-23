@@ -7,13 +7,15 @@ public class BookingServiceTests
 {
     private readonly IBookingService _bookingService;
     private readonly IBookingRepository _bookingRepository;
-    private readonly IEventService _eventService;
+    private readonly IEventRepository _eventRepository;
+    private readonly BookingRequest _bookingRequest;
 
     public BookingServiceTests()
     {
-        _eventService = new EventService(new InMemoryEventRepository());
+        _eventRepository = new InMemoryEventRepository();
         _bookingRepository = new InMemoryBookingRepository();
-        _bookingService = new BookingService(_bookingRepository, _eventService);
+        _bookingService = new BookingService(_bookingRepository, _eventRepository);
+        _bookingRequest = new BookingRequest { TotalSeats = 2 };
     }
 
     [Fact]
@@ -23,7 +25,7 @@ public class BookingServiceTests
         Guid eventId = AddNewEvent();
 
         //Act
-        var booking = await _bookingService.CreateBookingAsync(eventId);
+        var booking = await _bookingService.CreateBookingAsync(eventId, _bookingRequest.TotalSeats);
 
         //Assert
         Assert.NotNull(booking);
@@ -38,9 +40,9 @@ public class BookingServiceTests
         Guid eventId = AddNewEvent();
 
         //Act
-        var booking1 = await _bookingService.CreateBookingAsync(eventId);
-        var booking2 = await _bookingService.CreateBookingAsync(eventId);
-        var booking3 = await _bookingService.CreateBookingAsync(eventId);
+        var booking1 = await _bookingService.CreateBookingAsync(eventId, _bookingRequest.TotalSeats);
+        var booking2 = await _bookingService.CreateBookingAsync(eventId, _bookingRequest.TotalSeats);
+        var booking3 = await _bookingService.CreateBookingAsync(eventId, _bookingRequest.TotalSeats);
 
         //Assert
         Assert.Distinct([booking1.Id, booking2.Id, booking3.Id]);
@@ -51,7 +53,7 @@ public class BookingServiceTests
     {
         //Arrange
         Guid id = AddNewEvent();
-        var bookingInfo = await _bookingService.CreateBookingAsync(id);
+        var bookingInfo = await _bookingService.CreateBookingAsync(id, _bookingRequest.TotalSeats);
 
         //Act
         var responsedBooking = await _bookingService.GetBookingByIdAsync(bookingInfo.Id);
@@ -67,7 +69,7 @@ public class BookingServiceTests
     {
         //Arrange
         Guid id = AddNewEvent();
-        var bookingInfo = await _bookingService.CreateBookingAsync(id);
+        var bookingInfo = await _bookingService.CreateBookingAsync(id, _bookingRequest.TotalSeats);
         Assert.True(_bookingRepository.TryConfirm(bookingInfo.Id, out _));
 
         //Act
@@ -83,7 +85,7 @@ public class BookingServiceTests
     {
         //Arrange
         Guid id = AddNewEvent();
-        var bookingInfo = await _bookingService.CreateBookingAsync(id);
+        var bookingInfo = await _bookingService.CreateBookingAsync(id, _bookingRequest.TotalSeats);
         Assert.True(_bookingRepository.TryReject(bookingInfo.Id, out _));
 
         //Act
@@ -101,7 +103,7 @@ public class BookingServiceTests
         Guid id = Guid.NewGuid();
 
         //Act-Assert
-        await Assert.ThrowsAsync<ArgumentException>( () => _bookingService.CreateBookingAsync(id));
+        await Assert.ThrowsAsync<ArgumentException>(() => _bookingService.CreateBookingAsync(id, _bookingRequest.TotalSeats));
     }
 
     [Fact]
@@ -109,10 +111,10 @@ public class BookingServiceTests
     {
         //Arrange
         Guid id = AddNewEvent();
-        Assert.True(_eventService.TryDelete(id));
-        
+        Assert.True(_eventRepository.TryRemove(id));
+
         //Act-Assert
-        await  Assert.ThrowsAsync<ArgumentException>( () => _bookingService.CreateBookingAsync(id));
+        await Assert.ThrowsAsync<ArgumentException>(() => _bookingService.CreateBookingAsync(id, _bookingRequest.TotalSeats));
     }
 
     [Fact]
@@ -120,27 +122,25 @@ public class BookingServiceTests
     {
         //Arrange
         Guid id = Guid.NewGuid();
-        
-        
+
+
         //Act
         var bookingInfo = await _bookingService.GetBookingByIdAsync(id);
-        
+
         //Assert
         Assert.Null(bookingInfo);
     }
 
     private Guid AddNewEvent()
     {
-        var eventRequest = new EventRequest
-        {
-            Title = "Test Event",
-            StartAt = new DateTime(2000, 1, 1),
-            EndAt = new DateTime(2000, 1, 2),
-        };
-        _eventService.TryAdd(eventRequest, out var eventResponse);
+        var newEvent = Event.Create(
+            "Test Event",
+            new DateTime(2000, 1, 1),
+            new DateTime(2000, 1, 2),
+            10
+        );
+        Assert.True(_eventRepository.TryAdd(newEvent));
 
-        Assert.NotNull(eventResponse);
-
-        return eventResponse.Id;
+        return newEvent.Id;
     }
 }

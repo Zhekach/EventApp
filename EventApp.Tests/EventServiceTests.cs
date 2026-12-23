@@ -25,12 +25,14 @@ public class EventServiceTests
         var newEventDescription = "Test Description";
         var newEventStartDate = new DateTime(2000, 1, 1);
         var newEventEndDate = new DateTime(2000, 1, 2);
+        var newEventTotalSeats = 5;
         var newEvent = new EventRequest
         {
             Title = newEventTitle,
             Description = newEventDescription,
             StartAt = newEventStartDate,
             EndAt = newEventEndDate,
+            TotalSeats = newEventTotalSeats,
         };
 
         //Act
@@ -45,6 +47,7 @@ public class EventServiceTests
         Assert.Equal(newEventDescription, addedEvent.Description);
         Assert.Equal(newEventStartDate, addedEvent.StartAt);
         Assert.Equal(newEventEndDate, addedEvent.EndAt);
+        Assert.Equal(newEventTotalSeats, addedEvent.TotalSeats);
     }
 
     [Fact]
@@ -67,7 +70,7 @@ public class EventServiceTests
     {
         // Arrange
         var startAt = new DateTime(2000, 1, 2);
-        var request = GenerateNewEventRequest("Conference", startAt, startAt.AddDays(-1));
+        var request = GenerateNewEventRequest("Conference", startAt, startAt.AddDays(-1), 5);
 
         // Act
         var added = _eventService.TryAdd(request, out var created);
@@ -259,18 +262,18 @@ public class EventServiceTests
         var correctEventsCount = 3;
 
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
-            new DateTime(1900, 1, 1), new DateTime(1999, 12, 31)), out _));
+            new DateTime(1900, 1, 1), new DateTime(1999, 12, 31), 5), out _));
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
-            new DateTime(1900, 1, 1), new DateTime(1900, 12, 31)), out _));
+            new DateTime(1900, 1, 1), new DateTime(1900, 12, 31), 5), out _));
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithCorrectDate,
-            new DateTime(1999, 12, 30), new DateTime(1999, 12, 31)), out _));
+            new DateTime(1999, 12, 30), new DateTime(1999, 12, 31), 5), out _));
        
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
-            new DateTime(1899, 12, 31), new DateTime(1999, 12, 31)), out _));
+            new DateTime(1899, 12, 31), new DateTime(1999, 12, 31), 5), out _));
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
-            new DateTime(1999, 12, 31), new DateTime(2000, 12, 31)), out _));
+            new DateTime(1999, 12, 31), new DateTime(2000, 12, 31), 5), out _));
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(eventTitleWithNotCorrectDate,
-            new DateTime(1900, 1, 1), new DateTime(2000, 1, 1)), out _));
+            new DateTime(1900, 1, 1), new DateTime(2000, 1, 1), 5), out _));
         
         var filterQuery = new EventsQuery(null, filterDateStartAt, filterDateEndAt, 1, 10);
 
@@ -295,7 +298,7 @@ public class EventServiceTests
         var endAtDate = new DateTime(1901, 1, 1);
         for (int i = 1; i <= totalEventsCount; i++)
         {
-            Assert.True(_eventService.TryAdd(GenerateNewEventRequest("Title" + i, startAtDate, endAtDate), out _));
+            Assert.True(_eventService.TryAdd(GenerateNewEventRequest("Title" + i, startAtDate, endAtDate, 5), out _));
             startAtDate = startAtDate.AddDays(1);
         }
         var filterQuery = new EventsQuery(null, null, null, 16, 10);
@@ -329,12 +332,14 @@ public class EventServiceTests
             Title = titleFilterKey + "qwerty",
             StartAt = new DateTime(1900, 1, 1),
             EndAt = new DateTime(1999, 1, 1),
+            TotalSeats = 5
         }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = titleFilterKey.ToUpper(),
             StartAt = new DateTime(1958, 1, 1),
             EndAt = new DateTime(1958, 1, 2),
+            TotalSeats = 5
         }, out _));
         
         //NotCorrectEvents
@@ -343,30 +348,35 @@ public class EventServiceTests
             Title = "Title1Filter",
             StartAt = new DateTime(1900, 1, 1),
             EndAt = new DateTime(1999, 1, 1),
+            TotalSeats = 5
         }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = titleFilterKey + "qwerty",
             StartAt = new DateTime(1800, 1, 1),
             EndAt = new DateTime(1999, 1, 1),
+            TotalSeats = 5
         }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = titleFilterKey + "qwerty",
             StartAt = new DateTime(1900, 1, 1),
             EndAt = new DateTime(2999, 1, 1),
+            TotalSeats = 5
         }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = "TitleFilt3r" + "qwerty",
             StartAt = new DateTime(900, 1, 1),
             EndAt = new DateTime(1999, 1, 1),
+            TotalSeats = 5
         }, out _));
         Assert.True(_eventService.TryAdd(new EventRequest
         {
             Title = "Title1Filter" + "qwerty",
             StartAt = new DateTime(1900, 1, 1),
             EndAt = new DateTime(2999, 1, 1),
+            TotalSeats = 5
         }, out _));
         
         //Act
@@ -422,7 +432,7 @@ public class EventServiceTests
         //Arrange
         var newDateStartAt = new DateTime(1900, 1, 1);
         var newDateEndAt = new DateTime(999, 1, 1);
-        var newModelToUpdate = GenerateNewEventRequest("Title", newDateStartAt, newDateEndAt);
+        var newModelToUpdate = GenerateNewEventRequest("Title", newDateStartAt, newDateEndAt, 5);
         Assert.True(_eventService.TryAdd(GenerateNewEventRequest(), out var eventUntilUpdate));
         Assert.NotNull(eventUntilUpdate);
         var eventId = eventUntilUpdate.Id;
@@ -439,16 +449,18 @@ public class EventServiceTests
     {
         var startAt = new DateTime(2000, 1, 1);
         var endAt = new DateTime(2000, 1, 2);
+        var totalSeats = 5;
         return new EventRequest
         {
             Title = title,
             StartAt = startAt,
             EndAt = endAt,
             Description = description,
+            TotalSeats = totalSeats
         };
     }
 
-    private EventRequest GenerateNewEventRequest(string title, DateTime startAt, DateTime endAt,
+    private EventRequest GenerateNewEventRequest(string title, DateTime startAt, DateTime endAt, int  totalSeats, 
         string description = "description")
     {
         return new EventRequest
@@ -457,6 +469,7 @@ public class EventServiceTests
             StartAt = startAt,
             EndAt = endAt,
             Description = description,
+            TotalSeats = totalSeats
         };
     }
 

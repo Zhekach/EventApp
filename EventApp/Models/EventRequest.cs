@@ -14,6 +14,11 @@ public record EventRequest : IValidatableObject
     
     [Required (ErrorMessage =  "Время окончания обязательно для заполнения")]
     public DateTime EndAt { get; set; }
+
+    [Required (ErrorMessage =  "Количество мест на мероприятии обязательно для заполнения")]
+    [Range(1, 1_000_000,
+        ErrorMessage = "Количество мест на мероприятии должно быть от 1 до 1 000 000")]
+    public int TotalSeats { get; set; }
     
     public string? Description { get; set; }
 

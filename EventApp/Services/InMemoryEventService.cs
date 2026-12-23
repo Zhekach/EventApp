@@ -132,6 +132,7 @@ public class InMemoryEventService : IEventService
             modelRequest.Title,
             modelRequest.StartAt,
             modelRequest.EndAt,
+            modelRequest.TotalSeats,
             modelRequest.Description ?? string.Empty);
 
         return model;
@@ -144,6 +145,8 @@ public class InMemoryEventService : IEventService
             model.Title,
             model.StartAt,
             model.EndAt,
+            model.TotalSeats,
+            model.AvailableSeats,
             model.Description);
     }
 }
